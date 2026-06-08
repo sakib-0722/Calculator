@@ -1,0 +1,6 @@
+{
+  "name": "Calculator",
+  "description": "A simple, colorful, and dynamic calculator app that supports basic arithmetic operations and history tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
