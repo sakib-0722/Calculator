@@ -23,7 +23,7 @@ class CalculatorViewModel(private val repository: HistoryRepository) : ViewModel
     private val _previewResult = MutableStateFlow("")
     val previewResult: StateFlow<String> = _previewResult.asStateFlow()
 
-    private val _activeTheme = MutableStateFlow(CalculatorThemes.Cyberpunk)
+    private val _activeTheme = MutableStateFlow(CalculatorThemes.iOSGlassmorphism)
     val activeTheme: StateFlow<PremiumTheme> = _activeTheme.asStateFlow()
 
     val historyList: StateFlow<List<CalculationHistory>> = repository.allHistory

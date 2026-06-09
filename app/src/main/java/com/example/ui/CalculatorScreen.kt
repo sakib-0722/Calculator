@@ -1,14 +1,20 @@
 package com.example.ui
 
 import android.content.res.Configuration
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,16 +28,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,7 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,9 +69,79 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CalculationHistory
-import com.example.ui.theme.CalculatorThemes
 import com.example.ui.theme.PremiumTheme
 import com.example.viewmodel.CalculatorViewModel
+
+/**
+ * Custom glass background blur modifier utilizing RenderEffect for API 31+ (Android 12/S+)
+ */
+fun Modifier.glassBlur(radius: Float = 25f): Modifier {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        this.graphicsLayer {
+            val blur = RenderEffect.createBlurEffect(
+                radius,
+                radius,
+                Shader.TileMode.DECAL
+            )
+            renderEffect = blur.asComposeRenderEffect()
+        }
+    } else {
+        this
+    }
+}
+
+/**
+ * Ambient background orbs to create lush glowing shapes under the frosted sheets
+ */
+@Composable
+fun BlurredGradientBackground(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF030510), // Dark space navy
+                        Color(0xFF0A0C16), // Dark slate navy
+                        Color(0xFF130E20)  // Deep purple
+                    )
+                )
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Neon violet ambient orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF7E30E1).copy(alpha = 0.22f), Color.Transparent),
+                    center = center.copy(x = size.width * 0.15f, y = size.height * 0.25f),
+                    radius = size.width * 0.7f
+                ),
+                radius = size.width * 0.7f,
+                center = center.copy(x = size.width * 0.15f, y = size.height * 0.25f)
+            )
+            // Electric indigo ambient orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF3F3B6C).copy(alpha = 0.24f), Color.Transparent),
+                    center = center.copy(x = size.width * 0.85f, y = size.height * 0.65f),
+                    radius = size.width * 0.8f
+                ),
+                radius = size.width * 0.8f,
+                center = center.copy(x = size.width * 0.85f, y = size.height * 0.65f)
+            )
+            // Soft center blush
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFF28585).copy(alpha = 0.1f), Color.Transparent),
+                    center = center.copy(x = size.width * 0.5f, y = size.height * 0.85f),
+                    radius = size.width * 0.5f
+                ),
+                radius = size.width * 0.5f,
+                center = center.copy(x = size.width * 0.5f, y = size.height * 0.85f)
+            )
+        }
+    }
+}
 
 @Composable
 fun CalculatorScreen(
@@ -85,45 +160,54 @@ fun CalculatorScreen(
 
     var showBottomHistorySheet by remember { mutableStateOf(false) }
 
-    // Dynamic gradient background matching the active theme
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(activeTheme.backgroundGradient))
+        modifier = modifier.fillMaxSize()
     ) {
+        // Underlay: Neon aesthetic bokeh background
+        BlurredGradientBackground(modifier = Modifier.fillMaxSize())
+
         if (showSideHistory) {
-            // Adaptive design layout: Tablet and Landscape side-by-side
+            // Adaptive horizontal design for landscape and tablets
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // Calculator Core (left pane)
-                Column(
+                // Left pane: Calculator glass console
+                Card(
                     modifier = Modifier
                         .weight(1.1f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.12f)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                 ) {
-                    DisplayPanel(
-                        expr = expr,
-                        previewResult = previewResult,
-                        activeTheme = activeTheme,
-                        onThemeToggle = { viewModel.onToggleTheme() },
-                        onHistoryToggle = { showBottomHistorySheet = !showBottomHistorySheet },
-                        showHistoryToggleBtn = false,
-                        modifier = Modifier.weight(0.4f)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        DisplayPanel(
+                            expr = expr,
+                            previewResult = previewResult,
+                            activeTheme = activeTheme,
+                            onThemeToggle = { viewModel.onToggleTheme() },
+                            onHistoryToggle = { showBottomHistorySheet = !showBottomHistorySheet },
+                            showHistoryToggleBtn = false,
+                            modifier = Modifier.weight(0.35f)
+                        )
 
-                    Keypad(
-                        viewModel = viewModel,
-                        activeTheme = activeTheme,
-                        modifier = Modifier.weight(1f)
-                    )
+                        Keypad(
+                            viewModel = viewModel,
+                            activeTheme = activeTheme,
+                            modifier = Modifier.weight(0.65f)
+                        )
+                    }
                 }
 
-                // Persistent History Side Panel (right pane)
+                // Right pane: Persistent glass history drawer
                 HistoryPanel(
                     history = history,
                     activeTheme = activeTheme,
@@ -136,33 +220,53 @@ fun CalculatorScreen(
                 )
             }
         } else {
-            // Standard compact screen (Phone Portrait)
+            // Standard vertical phone layout
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Large visual display area for typing formula + dynamic evaluation preview
-                DisplayPanel(
-                    expr = expr,
-                    previewResult = previewResult,
-                    activeTheme = activeTheme,
-                    onThemeToggle = { viewModel.onToggleTheme() },
-                    onHistoryToggle = { showBottomHistorySheet = !showBottomHistorySheet },
-                    showHistoryToggleBtn = true,
-                    modifier = Modifier.weight(0.35f)
-                )
+                // Float glass panel wrapper enclosing both visual parts as a single device console
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.12f)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Glossy top outputs screen
+                        DisplayPanel(
+                            expr = expr,
+                            previewResult = previewResult,
+                            activeTheme = activeTheme,
+                            onThemeToggle = { viewModel.onToggleTheme() },
+                            onHistoryToggle = { showBottomHistorySheet = !showBottomHistorySheet },
+                            showHistoryToggleBtn = true,
+                            modifier = Modifier.height(160.dp)
+                        )
 
-                // Complete customizable rounded mathematical keyboard grid
-                Keypad(
-                    viewModel = viewModel,
-                    activeTheme = activeTheme,
-                    modifier = Modifier.weight(0.65f)
-                )
+                        // Keypad grid featuring rounded buttons
+                        Keypad(
+                            viewModel = viewModel,
+                            activeTheme = activeTheme,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(380.dp)
+                        )
+                    }
+                }
             }
 
-            // Beautiful slide-up historical calculation log drawer
+            // Slide-up logs sheet representing history calculations list
             AnimatedVisibility(
                 visible = showBottomHistorySheet,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -174,9 +278,9 @@ fun CalculatorScreen(
                         .fillMaxWidth()
                         .fillMaxHeight(0.7f)
                         .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                        .background(activeTheme.keypadBg)
+                        .background(Color.White.copy(alpha = 0.14f))
                         .border(
-                            BorderStroke(1.dp, activeTheme.glassBorderColor),
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
                         )
                 ) {
@@ -191,7 +295,7 @@ fun CalculatorScreen(
                                 .width(40.dp)
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(2.5.dp))
-                                .background(activeTheme.actionBtnText.copy(alpha = 0.3f))
+                                .background(Color.White.copy(alpha = 0.4f))
                                 .align(Alignment.CenterHorizontally)
                         )
 
@@ -206,7 +310,7 @@ fun CalculatorScreen(
                         ) {
                             Text(
                                 text = "Calculation Logs",
-                                color = activeTheme.numberBtnText,
+                                color = Color.White,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -215,11 +319,11 @@ fun CalculatorScreen(
                                 onClick = { showBottomHistorySheet = false },
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .background(activeTheme.numberBtnBg, CircleShape)
+                                    .background(Color.White.copy(alpha = 0.15f), CircleShape)
                             ) {
                                 Text(
                                     text = "×",
-                                    color = activeTheme.numberBtnText,
+                                    color = Color.White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(bottom = 2.dp)
@@ -227,7 +331,6 @@ fun CalculatorScreen(
                             }
                         }
 
-                        // Reusing list component
                         HistoryPanel(
                             history = history,
                             activeTheme = activeTheme,
@@ -259,11 +362,10 @@ fun DisplayPanel(
     val haptic = LocalHapticFeedback.current
 
     Card(
-        modifier = modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = activeTheme.displayBg),
-        border = BorderStroke(1.dp, activeTheme.glassBorderColor)
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
     ) {
         Column(
             modifier = Modifier
@@ -271,32 +373,30 @@ fun DisplayPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Action Controls Top Panel
+            // Header: controls & details
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // App Title
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
-                            .background(activeTheme.equalsBtnBg)
+                            .background(Color.White.copy(alpha = 0.6f))
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Vibrant Calc",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = activeTheme.expressionColor.copy(alpha = 0.8f),
+                        text = "Glassmorphic OS",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = Color.White.copy(alpha = 0.7f),
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.8.sp
                         )
                     )
                 }
 
-                // Quick buttons
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showHistoryToggleBtn) {
                         IconButton(
@@ -305,69 +405,63 @@ fun DisplayPanel(
                                 onHistoryToggle()
                             },
                             modifier = Modifier
-                                .size(40.dp)
-                                .background(activeTheme.numberBtnBg, RoundedCornerShape(12.dp))
+                                .size(36.dp)
+                                .background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
                         ) {
                             Text(
                                 "🪵",
-                                fontSize = 16.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
 
-                    // Theme selector
                     Button(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onThemeToggle()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = activeTheme.numberBtnBg),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .height(40.dp)
+                            .height(36.dp)
                             .testTag("btn_theme_toggle")
                     ) {
                         Text(
-                            text = "Theme: ${activeTheme.name}",
-                            color = activeTheme.numberBtnText,
+                            text = "Aesthetic Settings",
+                            color = Color.White,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
 
-            // Calculation Outputs Area
+            // Calculation fields
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.End
             ) {
-                // Expression string typing visualizer
                 Text(
                     text = expr.ifEmpty { "0" },
-                    fontSize = if (expr.length > 15) 24.sp else 32.sp,
-                    color = activeTheme.expressionColor,
-                    maxLines = 2,
+                    fontSize = if (expr.length > 15) 20.sp else 28.sp,
+                    color = Color.White.copy(alpha = 0.75f),
+                    maxLines = 1,
                     textAlign = TextAlign.End,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Normal,
                     fontFamily = FontFamily.SansSerif,
-                    lineHeight = 36.sp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("expression_display")
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                // Evaluated preview or error results
                 Text(
                     text = previewResult,
-                    fontSize = if (previewResult.length > 10) 36.sp else 46.sp,
-                    color = activeTheme.resultColor,
+                    fontSize = if (previewResult.length > 10) 32.sp else 40.sp,
+                    color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.SansSerif,
                     textAlign = TextAlign.End,
@@ -440,28 +534,31 @@ fun CalculatorButton(
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val buttonScale by animateFloatAsState(targetValue = if (isPressed) 0.92f else 1.0f)
 
-    // Set button specific formatting colors
     val isOperator = label in setOf("÷", "×", "-", "+")
     val isAction = label in setOf("AC", "⌫", "( )", "🎨")
     val isEqual = label == "="
 
-    val containerColor = when {
-        isEqual -> activeTheme.equalsBtnBg
-        isOperator -> activeTheme.operatorBtnBg
-        isAction -> activeTheme.actionBtnBg
-        else -> activeTheme.numberBtnBg
+    // Precise transparent opacity multipliers as requested
+    val baseOpacity = when {
+        isEqual -> 0.35f
+        isOperator -> 0.25f
+        isAction -> 0.16f
+        else -> 0.12f
     }
 
-    val contentColor = when {
-        isEqual -> activeTheme.equalsBtnText
-        isOperator -> activeTheme.operatorBtnText
-        isAction -> activeTheme.actionBtnText
-        else -> activeTheme.numberBtnText
+    // "On press, slightly increase opacity to 0.3 (or 0.15 higher) for feedback"
+    val glassOpacity = if (isPressed) {
+        (baseOpacity + 0.15f).coerceAtMost(0.55f)
+    } else {
+        baseOpacity
     }
 
-    var isPressed by remember { mutableStateOf(false) }
-    val buttonScale by animateFloatAsState(targetValue = if (isPressed) 0.9f else 1.0f)
+    // Pure white labeling
+    val contentColor = Color.White
 
     Box(
         contentAlignment = Alignment.Center,
@@ -469,9 +566,19 @@ fun CalculatorButton(
             .fillMaxSize()
             .aspectRatio(1f)
             .scale(buttonScale)
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable {
+            .clip(RoundedCornerShape(16.dp)) // rounded corners 16dp
+            .background(Color.White.copy(alpha = glassOpacity))
+            .border(
+                BorderStroke(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = if (isPressed) 0.35f else 0.22f) // soft white border (alpha ~0.2)
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null // disable standard ripple to keep realistic glass tactile feel
+            ) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
@@ -493,7 +600,7 @@ fun CalculatorButton(
     ) {
         Text(
             text = label,
-            fontSize = if (label.length > 2) 18.sp else 24.sp,
+            fontSize = if (label.length > 2) 16.sp else 22.sp,
             fontWeight = FontWeight.Bold,
             color = contentColor,
             textAlign = TextAlign.Center
@@ -515,8 +622,8 @@ fun HistoryPanel(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = activeTheme.displayBg.copy(alpha = 0.15f)),
-        border = BorderStroke(1.dp, activeTheme.glassBorderColor)
+        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.12f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
     ) {
         Column(
             modifier = Modifier
@@ -529,10 +636,10 @@ fun HistoryPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "History logs",
+                    text = "History Logs",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = activeTheme.expressionColor
+                    color = Color.White
                 )
 
                 if (history.isNotEmpty()) {
@@ -546,7 +653,7 @@ fun HistoryPanel(
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Clear History",
-                            tint = activeTheme.resultColor
+                            tint = Color.White.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -555,7 +662,6 @@ fun HistoryPanel(
             Spacer(modifier = Modifier.height(12.dp))
 
             if (history.isEmpty()) {
-                // Standard empty state placeholder layout matching guidelines
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -564,25 +670,25 @@ fun HistoryPanel(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Info, // Placeholder standard icon
+                        imageVector = Icons.Default.Info,
                         contentDescription = "No historic operations",
-                        tint = activeTheme.expressionColor.copy(alpha = 0.5f),
-                        modifier = Modifier.size(48.dp)
+                        tint = Color.White.copy(alpha = 0.4f),
+                        modifier = Modifier.size(40.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Logs are empty",
-                        color = activeTheme.expressionColor.copy(alpha = 0.7f),
+                        text = "History is empty",
+                        color = Color.White.copy(alpha = 0.8f),
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Run arithmetic calculations and tap '=' to track them automatically here.",
-                        color = activeTheme.expressionColor.copy(alpha = 0.4f),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        text = "Calculations are archived automatically after tapping '=' on the console.",
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -595,7 +701,7 @@ fun HistoryPanel(
                 ) {
                     items(history) { item ->
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = activeTheme.scaffoldBg.copy(alpha = 0.3f)),
+                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.08f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -603,7 +709,7 @@ fun HistoryPanel(
                                     onItemClick(item)
                                 },
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, activeTheme.glassBorderColor.copy(alpha = 0.2f))
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -616,7 +722,7 @@ fun HistoryPanel(
                                     Text(
                                         text = item.expression,
                                         fontSize = 14.sp,
-                                        color = activeTheme.expressionColor.copy(alpha = 0.8f),
+                                        color = Color.White.copy(alpha = 0.65f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -624,7 +730,7 @@ fun HistoryPanel(
                                         text = "= ${item.result}",
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = activeTheme.resultColor,
+                                        color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -637,9 +743,9 @@ fun HistoryPanel(
                                     }
                                 ) {
                                     Text(
-                                        "×", // Custom high contrast delete
-                                        color = activeTheme.expressionColor.copy(alpha = 0.6f),
-                                        fontSize = 18.sp,
+                                        "×",
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        fontSize = 20.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
